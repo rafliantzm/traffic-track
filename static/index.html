@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TrafficTrack, Penghitung dan Klasifikasi Kendaraan</title>
+  <meta name="description" content="Aplikasi analisis video lalu lintas untuk menghitung dan mengenali motor, mobil, minibus, serta bus menggunakan garis batas virtual." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@400;500;600&family=Wix+Madefor+Text:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=23" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Langsung ke area utama</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+          <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+          <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+          <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+          <circle cx="12" cy="12" r="3" />
+          <line x1="4" y1="15" x2="20" y2="11" />
+        </svg>
+      </div>
+      <div class="brand-copy">
+        <h1 class="brand-title">TrafficTrack</h1>
+        <p class="brand-sub">Hitung motor, mobil, minibus, dan bus dari video rekaman jalan</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="status-chip" id="devicePill" title="Perangkat pemrosesan">
+        <span class="status-dot active" id="deviceDot" aria-hidden="true"></span>
+        <span class="mono-num" id="deviceLabel">Memeriksa perangkat</span>
+      </div>
+      <div class="status-chip" id="statusPill" role="status" aria-live="polite">
+        <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+        <span id="statusText">Siap digunakan</span>
+      </div>
+      <a class="btn btn-quiet btn-sm" id="btnDownloadVideo" href="#" aria-disabled="true">Unduh video</a>
+      <a class="btn btn-quiet btn-sm" id="btnDownloadExcel" href="#" aria-disabled="true">Unduh Excel</a>
+    </div>
+  </header>
+
+  <main class="workspace" id="main">
+    <aside class="control-rail" aria-label="Panduan pengaturan analisis">
+      <section class="guide-step">
+        <h2 class="section-heading">1. Pilih video dan durasi uji</h2>
+        <p class="section-desc">Pilih rekaman bawaan atau unggah file MP4 baru, lalu tentukan potongan waktu.</p>
+
+        <div class="field-group">
+          <label for="videoSelect">Rekaman video</label>
+          <select id="videoSelect"></select>
+          <div class="hint mono-num" id="videoMetaInfo">Memuat daftar video</div>
+        </div>
+
+        <label class="upload-trigger" for="videoUploadInput">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          <span>Unggah video baru (MP4)</span>
+          <input id="videoUploadInput" type="file" accept=".mp4,.webm,.mov,.avi" class="hidden" />
+        </label>
+
+        <div class="field-group">
+          <span class="field-label">Durasi cepat untuk uji coba</span>
+          <div class="preset-strip" role="group" aria-label="Preset durasi video">
+            <button type="button" class="preset-chip" data-duration="20">Cepat 20 dtk</button>
+            <button type="button" class="preset-chip active" data-duration="65">Standar 65 dtk</button>
+            <button type="button" class="preset-chip" data-duration="full">Video penuh</button>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label for="startSec">Mulai (detik)</label>
+            <input id="startSec" type="number" min="0" step="1" value="0" />
+          </div>
+          <div class="field-group">
+            <label for="endSec">Selesai (detik)</label>
+            <input id="endSec" type="number" min="1" step="1" value="65" />
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-quiet btn-sm" id="btnRefreshFrame">Muat ulang frame awal</button>
+      </section>
+
+      <section class="guide-step">
+        <h2 class="section-heading">2. Garis hitung dan cara deteksi</h2>
+        <p class="section-desc">Seret titik hijau P1 dan P2 pada video agar memotong jalur kendaraan.</p>
+
+        <div class="field-group">
+          <span class="field-label">Tujuan analisis</span>
+          <div class="preset-strip preset-strip--two" role="group" aria-label="Pilihan cara uji coba">
+            <button type="button" class="preset-chip active" id="modeRecommended">Yolo/Bytrack/KNN</button>
+            <button type="button" class="preset-chip" id="modeLearning">Belajar tahap T1 ke T8</button>
+          </div>
+        </div>
+
+        <div class="btn-grid">
+          <button type="button" class="btn btn-quiet btn-sm" id="btnLineHorizontal">Garis mendatar</button>
+          <button type="button" class="btn btn-quiet btn-sm" id="btnLineVertical">Garis tegak</button>
+        </div>
+        <div class="hint mono-num" id="lineCoordsLabel">P1(0.18, 0.79) ke P2(0.72, 0.64)</div>
+
+        <details class="advanced-drawer" id="advancedDrawer">
+          <summary>
+            <span>Pengaturan lanjutan dan model AI</span>
+            <svg class="chevron-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </summary>
+
+          <div class="drawer-body">
+            <div class="field-group">
+              <label for="analysisStage">Tahap proses (T1 sampai T8)</label>
+              <select id="analysisStage">
+                <option value="tahap8" selected>T8: Yolo/Bytrack/KNN</option>
+                <option value="tahap7">T7: Centeroid</option>
+                <option value="tahap6">T6: Bounding Box</option>
+                <option value="tahap5">T5: Moving Object</option>
+                <option value="tahap4">T4: Canny</option>
+                <option value="tahap3">T3: Grayscale</option>
+                <option value="tahap2">T2: Hapus Background</option>
+                <option value="tahap1">T1: Video Asli</option>
+              </select>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="frameStride">Kecepatan proses</label>
+                <select id="frameStride">
+                  <option value="1">Penuh (30 FPS)</option>
+                  <option value="2" selected>Seimbang (15 FPS)</option>
+                  <option value="3">Cepat (10 FPS)</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="imgszSelect">Ketajaman gambar</label>
+                <select id="imgszSelect">
+                  <option value="384">Ringan (384 px)</option>
+                  <option value="480">Cepat (480 px)</option>
+                  <option value="640">Tinggi (640 px)</option>
+                  <option value="704" selected>Optimal (704 px)</option>
+                  <option value="768">Maksimal (768 px)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label for="modelMode">Sumber model AI</label>
+              <select id="modelMode">
+                <option value="pretrained">Bawaan lalu lintas CCTV + KNN 4-Kelas</option>
+                <option value="custom">Model latihan sendiri (.pt custom)</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label for="modelSelect">Bobot model</label>
+              <select id="modelSelect"></select>
+            </div>
+
+            <label class="upload-trigger" for="modelUploadInput">
+              <span>Unggah file model (.pt)</span>
+              <input id="modelUploadInput" type="file" accept=".pt" class="hidden" />
+            </label>
+
+            <div class="field-group">
+              <label for="confSlider">Sensitivitas deteksi <span class="mono-num" id="confVal">0.09</span></label>
+              <input id="confSlider" type="range" min="0.06" max="0.80" step="0.01" value="0.09" />
+              <span class="hint">Kisaran 0.08 hingga 0.12 cocok menangkap motor jauh di antrean padat.</span>
+            </div>
+
+            <label class="check-row" for="useKnn">
+              <input id="useKnn" type="checkbox" checked />
+              <span>Klasifikasi KNN (Motor, Mobil, Minibus, Bus)</span>
+            </label>
+
+            <label class="check-row" for="wideScan">
+              <input id="wideScan" type="checkbox" />
+              <span>Sapuan zoom lajur padat (lebih lambat)</span>
+            </label>
+
+            <label class="check-row" for="drawTrails">
+              <input id="drawTrails" type="checkbox" checked />
+              <span>Tampilkan garis jejak laju kendaraan</span>
+            </label>
+
+            <div class="field-group" id="motionMethodWrap">
+              <label for="motionMethod">Metode latar gerak (khusus T2 hingga T7)</label>
+              <select id="motionMethod">
+                <option value="mog2" selected>MOG2 adaptif dan hapus bayangan</option>
+                <option value="knn">KNN adaptif dan hapus bayangan</option>
+                <option value="diff">Selisih antarframe</option>
+              </select>
+            </div>
+
+            <label class="check-row" for="useClahe">
+              <input id="useClahe" type="checkbox" />
+              <span>Perjelas kontras gelap terang (CLAHE)</span>
+            </label>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="edgeMethod">Deteksi tepi</label>
+                <select id="edgeMethod">
+                  <option value="sobel" selected>Sobel</option>
+                  <option value="canny">Canny</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="edgeThresh">Ambang tepi</label>
+                <input id="edgeThresh" type="number" min="0" max="255" step="5" value="50" />
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="binThresh">Ambang biner</label>
+                <input id="binThresh" type="number" min="0" max="255" step="5" value="127" />
+              </div>
+              <div class="field-group">
+                <label for="minMotionArea">Luas min (px)</label>
+                <input id="minMotionArea" type="number" min="100" max="20000" step="50" value="500" />
+              </div>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section class="guide-step">
+        <h2 class="section-heading">3. Mulai penghitungan</h2>
+        <p class="section-desc">Setelah selesai, hasil video, diagram, dan laporan Excel langsung muncul otomatis.</p>
+        <div class="btn-primary-row">
+          <button type="button" class="btn btn-primary" id="btnStart">Mulai analisis</button>
+          <button type="button" class="btn btn-danger" id="btnStop" disabled>Hentikan</button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="main-stage" aria-label="Area pemantauan dan hasil analisis">
+      <section class="stage-surface">
+        <div class="stage-header">
+          <div>
+            <h2 class="stage-title" id="viewportTitle">Kalibrasi garis penghitung kendaraan</h2>
+            <p class="hint" id="viewportMeta">Atur posisi garis pada jalur jalan, lalu tekan Mulai analisis.</p>
+          </div>
+        </div>
+
+        <div class="canvas-wrap" id="viewportCanvasWrap">
+          <canvas id="lineCanvas" width="1280" height="720" aria-label="Kanvas kalibrasi garis penghitung kendaraan"></canvas>
+          <img id="livePreviewImg" class="hidden" width="1280" height="720" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9'%3E%3C/svg%3E" alt="Pratinjau deteksi kendaraan yang sedang berjalan" />
+          <video id="outputVideo" class="hidden" controls playsinline preload="auto" poster="/api/frame-preview?video_id=WhatsApp%20Video%202026-12-15%20at%2013.29.21.mp4&amp;sec=0"></video>
+        </div>
+
+        <div class="progress-bar-wrap hidden" id="progressBox" role="status" aria-live="polite">
+          <div class="progress-meta">
+            <span class="mono-num" id="progressDetail">Memproses 0 dari 0 frame</span>
+            <span class="mono-num" id="progressPerf">0.0% (0.0 FPS)</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
+
+        <div class="stages-strip" id="t2StagesPanel">
+          <div class="stages-header">
+            <h3 class="stages-heading">Pilih tahap yang ingin diuji coba</h3>
+            <span class="hint">Klik salah satu tahap sebelum menekan Mulai analisis</span>
+          </div>
+          <div class="stage-pills" role="group" aria-label="Pilihan tahap pemrosesan">
+            <button type="button" class="stage-pill" data-stage="tahap1">1. Video Asli</button>
+            <button type="button" class="stage-pill" data-stage="tahap2">2. Hapus Background</button>
+            <button type="button" class="stage-pill" data-stage="tahap3">3. Grayscale</button>
+            <button type="button" class="stage-pill" data-stage="tahap4">4. Canny</button>
+            <button type="button" class="stage-pill" data-stage="tahap5">5. Moving Object</button>
+            <button type="button" class="stage-pill" data-stage="tahap6">6. Bounding Box</button>
+            <button type="button" class="stage-pill" data-stage="tahap7">7. Centeroid</button>
+            <button type="button" class="stage-pill active" data-stage="tahap8">8. Yolo/Bytrack/KNN</button>
+          </div>
+          <p class="stage-explainer" id="stageExplainer">Tahap 8 (Yolo/Bytrack/KNN) menjalankan pengenalan penuh untuk motor, mobil, minibus, dan bus serta menghitung jumlah yang melintasi garis.</p>
+        </div>
+      </section>
+
+      <section class="kpi-tally" aria-label="Ringkasan angka utama hasil analisis">
+        <div class="kpi-item kpi-item--lead">
+          <span class="kpi-label">Total melintas garis</span>
+          <span class="kpi-value" id="kpiTotal">0</span>
+          <span class="kpi-sub" id="kpiDirections">Menunggu analisis dijalankan</span>
+        </div>
+        <div class="kpi-item">
+          <span class="kpi-label">Jenis terklasifikasi</span>
+          <span class="kpi-value" id="kpiSpeciesCount">0</span>
+          <span class="kpi-sub" id="kpiTopSpecies">Motor, mobil, minibus, bus</span>
+        </div>
+        <div class="kpi-item">
+          <span class="kpi-label">Kendaraan terlacak</span>
+          <span class="kpi-value" id="kpiTracks">0</span>
+          <span class="kpi-sub" id="kpiAvgConf">Rata-rata keyakinan: belum diukur</span>
+        </div>
+        <div class="kpi-item">
+          <span class="kpi-label">Kecepatan olah</span>
+          <span class="kpi-value" id="kpiFps">0.0 FPS</span>
+          <span class="kpi-sub" id="kpiElapsed">Durasi olah belum tercatat</span>
+        </div>
+      </section>
+
+      <section class="viz-grid" aria-label="Diagram hasil analisis kendaraan">
+        <div class="viz-panel">
+          <div class="viz-head">
+            <div>
+              <h2 class="viz-title" id="minuteChartTitle">Arus kendaraan per menit</h2>
+              <p class="chart-hover-readout mono-num" id="minuteReadout">Arahkan kursor pada grafik setelah analisis selesai untuk melihat rincian per menit.</p>
+            </div>
+            <div class="viz-legend" id="minuteLegend" role="group" aria-label="Sembunyikan atau tampilkan jenis di grafik"></div>
+          </div>
+          <div class="svg-chart-wrap">
+            <svg id="minuteChartSvg" class="data-chart" viewBox="0 0 680 260" role="img" aria-label="Diagram tren arus kendaraan per menit"></svg>
+          </div>
+        </div>
+
+        <div class="viz-panel">
+          <div class="viz-head">
+            <div>
+              <h2 class="viz-title">Proporsi jenis kendaraan</h2>
+              <p class="hint" id="speciesSummaryHint">Klik salah satu jenis untuk menyaring tabel di bawah.</p>
+            </div>
+          </div>
+          <div class="composition-strip" id="compositionBar" aria-label="Batang proporsi total kendaraan"></div>
+          <ul class="species-rank-list" id="speciesRankList" aria-label="Peringkat jumlah per jenis kendaraan">
+            <li class="empty-state">Data komposisi akan muncul setelah video selesai dianalisis.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="viz-panel conclusion-panel" aria-label="Hasil analisis dan kesimpulan">
+        <div class="viz-header">
+          <div>
+            <h2>Hasil analisis dan kesimpulan</h2>
+            <p class="viz-subtitle">Ringkasan otomatis riwayat melintas, pergerakan individu, proporsi kendaraan, dan performa sistem agar mudah dibaca</p>
+          </div>
+        </div>
+        <ul class="conclusion-list" id="conclusionList">
+          <li class="empty-state">Ringkasan kesimpulan akan muncul setelah video selesai dianalisis.</li>
+        </ul>
+      </section>
+
+      <section class="ledger-section" aria-label="Tabel data kendaraan terdeteksi">
+        <div class="tabs-bar">
+          <div class="tab-buttons" role="tablist" aria-label="Pilih jenis tabel">
+            <button type="button" class="tab-btn active" data-tab="crossings" role="tab" aria-selected="true">
+              Riwayat melintas <span class="tab-count" id="tabCountCrossings">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-tab="tracks" role="tab" aria-selected="false">
+              Pergerakan individu <span class="tab-count" id="tabCountTracks">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-tab="compare" role="tab" aria-selected="false">
+              Bandingkan model <span class="tab-count" id="tabCountCompare">0</span>
+            </button>
+          </div>
+
+          <div class="table-filters">
+            <input id="searchInput" type="text" placeholder="Cari ID atau jenis" aria-label="Cari ID atau jenis kendaraan di tabel" />
+            <select id="speciesFilter" aria-label="Saring berdasarkan jenis kendaraan">
+              <option value="">Semua jenis</option>
+            </select>
+            <button type="button" class="btn btn-quiet btn-sm hidden" id="btnResetFilters">Reset filter</button>
+            <button type="button" class="btn btn-quiet btn-sm hidden" id="btnResetCompare">Bersihkan riwayat</button>
+          </div>
+        </div>
+
+        <p class="hint hidden" id="tableSeekHint">Klik baris pada Riwayat melintas untuk memutar video langsung pada detik kendaraan melewati garis.</p>
+
+        <div class="table-scroll" id="tabCrossings">
+          <table>
+            <thead>
+              <tr>
+                <th><button type="button" class="sort-btn is-sorted" data-sort="time">Waktu video</button></th>
+                <th>Menit ke</th>
+                <th>ID</th>
+                <th>Jenis kendaraan</th>
+                <th><button type="button" class="sort-btn" data-sort="conf">Keyakinan</button></th>
+                <th>Arah laju</th>
+                <th><button type="button" class="sort-btn" data-sort="speed">Kecepatan</button></th>
+                <th>Status gerak</th>
+              </tr>
+            </thead>
+            <tbody id="crossingsBody">
+              <tr>
+                <td colspan="8" class="empty-state">
+                  <div class="empty-block">
+                    <span>Belum ada kendaraan tercatat yang melewati garis.</span>
+                    <span>Pilih video lalu klik Mulai analisis untuk memulai penghitungan.</span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-scroll hidden" id="tabTracks">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Jenis kendaraan</th>
+                <th>Keyakinan rata-rata</th>
+                <th>Lama terlihat</th>
+                <th>Jarak tempuh</th>
+                <th>Kecepatan rata-rata</th>
+                <th>Status gerak</th>
+                <th>Melintas garis</th>
+              </tr>
+            </thead>
+            <tbody id="tracksBody">
+              <tr>
+                <td colspan="8" class="empty-state">Belum ada rekaman jejak individu. Jalankan analisis terlebih dahulu.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-scroll hidden" id="tabCompare">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Mode</th>
+                <th>Tahap</th>
+                <th>Rentang (detik)</th>
+                <th>Total melintas</th>
+                <th>ID unik</th>
+                <th>Keyakinan</th>
+                <th>FPS</th>
+                <th>Jenis terdeteksi</th>
+              </tr>
+            </thead>
+            <tbody id="compareBody">
+              <tr>
+                <td colspan="9" class="empty-state">Jalankan beberapa uji coba dengan model berbeda pada video yang sama untuk membandingkan hasilnya di sini.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-footer">
+          <span id="tablePaginationNote">Menunggu hasil analisis</span>
+          <button type="button" class="btn btn-quiet btn-sm hidden" id="btnToggleAllRows">Tampilkan semua baris</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="/static/app.js?v=26"></script>
+</body>
+</html>

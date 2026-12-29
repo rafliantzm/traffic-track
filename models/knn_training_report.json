@@ -1,0 +1,31 @@
+{
+  "total_samples": 494,
+  "scraped_images_per_class": {
+    "motor": 50,
+    "mobil": 50,
+    "minibus": 50,
+    "bus": 50
+  },
+  "samples_per_class_total": {
+    "motor": 113,
+    "mobil": 170,
+    "minibus": 103,
+    "bus": 108
+  },
+  "cv_5fold_mean_acc": 0.998,
+  "cv_5fold_std": 0.004,
+  "features": [
+    "nw",
+    "nh",
+    "area",
+    "aspect_hw",
+    "yolo_prior",
+    "red_ratio",
+    "blue_yellow_ratio",
+    "hv_edge_ratio",
+    "top_bot_taper",
+    "upper_dark_glass",
+    "edge_density",
+    "lum_std"
+  ]
+}

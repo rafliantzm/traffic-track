@@ -1,0 +1,27 @@
+# Python & Caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+
+# Runtime generated outputs, temporary uploads & tool caches
+outputs/
+uploads/
+.hallmark/
+*.log
+
+# Raw datasets & unused heavy model weights (keep yolov8s-visdrone.pt & yolo11s.pt)
+dataset_scraped/
+weights/
+yolov8n.pt
+yolo11n.pt
+yolov8s.pt
+yolov8s-worldv2.pt
+
+# OS & Secrets
+.DS_Store
+Thumbs.db
+.env
